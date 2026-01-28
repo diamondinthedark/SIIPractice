@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>History</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>History</h1>
+      <div class="muted">Последние запросы (до 100)</div>
+    </div>
+    <nav class="nav">
+      <a href="/">Home</a>
+      <a href="/history">History</a>
+      <a href="/report/pdf">PDF report</a>
+      <a href="/report/xlsx">Excel report</a>
+    </nav>
+  </header>
+
+  <main class="card">
+    <table>
+      <thead>
+        <tr>
+          <th>timestamp</th>
+          <th>type</th>
+          <th>file</th>
+          <th>detections</th>
+          <th>latency</th>
+          <th>result</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td><code>{{ r.timestamp }}</code></td>
+          <td>{{ r.input_type }}</td>
+          <td>{{ r.filename }}</td>
+          <td>{{ r.detections|length }}</td>
+          <td>{{ "%.1f"|format(r.latency_ms) }} ms</td>
+          <td>
+            {% if r.saved_result_path %}
+              <a href="{{ r.saved_result_path }}" target="_blank">open</a>
+            {% else %}
+              —
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </main>
+</body>
+</html>

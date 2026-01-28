@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Детектор оружия</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">🛡️</div>
+      <div class="brandText">
+        <div class="brandTitle">Детектор оружия</div>
+        <div class="brandSub">Модель: <code>{{ model_path }}</code></div>
+      </div>
+    </div>
+
+    <div class="topStatus">
+      <span id="serverDot" class="dot dotGreen"></span>
+      <span id="serverText" class="muted">Сервер: работает</span>
+    </div>
+
+    <nav class="topActions">
+      <a class="btn ghost" href="/history">История</a>
+      <a class="btn ghost" href="/report/pdf">Экспорт PDF</a>
+      <a class="btn ghost" href="/report/xlsx">Экспорт Excel</a>
+    </nav>
+  </header>
+
+  <div class="appGrid">
+    <aside class="sidebar">
+      <div class="panelTitle">Режим</div>
+
+      <div class="modeList">
+        <button class="modeBtn active" id="modeImage" data-mode="image">🖼 Фото</button>
+        <button class="modeBtn" id="modeVideo" data-mode="video">🎞 Видео (кадры)</button>
+        <button class="modeBtn" id="modeCamera" data-mode="camera">📷 Камера</button>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="panelTitle">Источник</div>
+
+      <div id="sourceFileBox" class="sourceBox">
+        <div id="dropZone" class="dropZone">
+          <div class="dropTitle">Перетащите файл сюда</div>
+          <div class="dropHint muted">или нажмите, чтобы выбрать</div>
+          <div id="pickedFileName" class="pickedFile muted">Файл не выбран</div>
+        </div>
+
+        <input id="fileImage" type="file" accept="image/*" hidden />
+        <input id="fileVideo" type="file" accept="video/*" hidden />
+      </div>
+
+      <div id="sourceCamBox" class="sourceBox hidden">
+        <div class="muted">Камера берётся из устройств браузера.</div>
+        <div class="row mt8">
+          <button id="btnPickCam" class="btn ghost" type="button">Обновить список камер</button>
+        </div>
+        <select id="cameraSelect" class="select mt8"></select>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="panelTitle">Подсказки</div>
+      <div class="tips muted">
+        <div>• В режиме видео показываются только кадры, где найдено оружие.</div>
+        <div>• Камера: <b>sensitive</b> — меньше пропусков, <b>strict</b> — меньше ложных.</div>
+      </div>
+    </aside>
+
+    <main class="center">
+      <section class="viewer">
+        <div class="viewerHeader">
+          <div>
+            <div id="viewerTitle" class="viewerTitle">Просмотр фото</div>
+            <div id="viewerSub" class="muted">Выберите изображение слева и нажмите «Запуск».</div>
+          </div>
+          <div class="viewerBadge badgeSafe" id="statusBadge">БЕЗОПАСНО</div>
+        </div>
+
+        <div id="viewImage" class="stage">
+          <div class="stageInner">
+            <img id="imgResult" class="media hidden" alt="результат" />
+            <div id="imgPlaceholder" class="placeholder">
+              <div class="placeholderTitle">Нет изображения</div>
+              <div class="muted">Выберите файл слева и нажмите «Запуск».</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="viewVideo" class="stage stageVideo hidden">
+          <div class="videoSummary card">
+            <div class="videoSummaryRow">
+              <div><b>Файл:</b> <span id="videoFileName">—</span></div>
+              <div><b>Кадров обработано:</b> <span id="videoFramesProcessed">—</span></div>
+              <div><b>Найдено (всего):</b> <span id="videoDetTotal">—</span></div>
+              <div><b>Кадров с оружием:</b> <span id="videoHitCount">—</span></div>
+              <div><b>Средняя задержка/кадр:</b> <span id="videoAvgLatency">—</span></div>
+            </div>
+            <div class="muted tiny">Ниже отображаются только кадры, на которых зафиксировано оружие.</div>
+          </div>
+
+          <div class="hitArea">
+            <div class="hitFramesTitle">Кадры с обнаружением (оружие)</div>
+            <div id="hitFrames" class="hitFrames"></div>
+          </div>
+
+          <div id="noHitFrames" class="muted" style="padding-top:8px;"></div>
+        </div>
+
+        <!-- КАМЕРА -->
+        <div id="viewCamera" class="stage hidden">
+          <div class="stageInner">
+            <div class="camWrap">
+              <video id="cam" autoplay playsinline class="camVideo"></video>
+              <canvas id="overlay"></canvas>
+            </div>
+            <canvas id="camCanvas" width="640" height="480" class="hidden"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section class="logPanel">
+        <div class="logHeader">
+          <div class="panelTitle">Последние события</div>
+          <button id="btnClearLog" class="btn ghost sm" type="button">Очистить</button>
+        </div>
+        <div id="eventLog" class="eventLog"></div>
+      </section>
+    </main>
+
+    <aside class="inspector">
+      <div class="panelTitle">Параметры</div>
+
+      <div class="card">
+        <label class="field">
+          <span>Порог уверенности (conf)</span>
+          <div class="fieldRow">
+            <input id="conf" type="range" min="0" max="1" step="0.01" value="0.25">
+            <input id="confNum" type="number" min="0" max="1" step="0.01" value="0.25">
+          </div>
+        </label>
+
+        <label class="field">
+          <span>Порог перекрытия (iou)</span>
+          <div class="fieldRow">
+            <input id="iou" type="range" min="0" max="1" step="0.01" value="0.45">
+            <input id="iouNum" type="number" min="0" max="1" step="0.01" value="0.45">
+          </div>
+        </label>
+
+        <label id="imgMultiscaleWrap" class="field">
+          <span>Мультискейл для фото</span>
+          <div class="fieldRow">
+            <input id="multiscale" type="checkbox" checked>
+            <span class="muted tiny">Лучше для мелких объектов (медленнее)</span>
+          </div>
+        </label>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="panelTitle">Настройки камеры (live)</div>
+      <div class="card" id="liveSettingsCard">
+        <label class="field">
+          <span>Режим</span>
+          <select id="liveMode" class="select">
+            <option value="sensitive" selected>sensitive (чувствительный)</option>
+            <option value="strict">strict (строгий)</option>
+          </select>
+        </label>
+
+        <div class="grid2">
+          <label class="field">
+            <span>Окно N</span>
+            <input id="winN" class="input" type="number" min="3" max="30" value="8">
+          </label>
+          <label class="field">
+            <span>Нужно K</span>
+            <input id="needK" class="input" type="number" min="1" max="30" value="4">
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Удержание (мс)</span>
+          <input id="holdMs" class="input" type="number" min="0" max="10000" value="1500">
+        </label>
+
+        <label class="field">
+          <span>Интервал (мс) — 33 ≈ 30 FPS</span>
+          <input id="intervalMs" class="input" type="number" min="33" max="2000" value="33">
+        </label>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="panelTitle">Действия</div>
+      <div class="card">
+        <div class="actions">
+          <button id="btnRun" class="btn primary" type="button">Запуск</button>
+          <button id="btnStop" class="btn" type="button">Стоп</button>
+        </div>
+        <div class="muted tiny mt8" id="actionHint">Фото: запустить обработку выбранного изображения.</div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="panelTitle">Результаты</div>
+      <div class="card">
+        <div class="kpis">
+          <div class="kpi">
+            <div class="kpiLabel muted">Задержка</div>
+            <div class="kpiValue" id="kpiLatency">—</div>
+          </div>
+          <div class="kpi">
+            <div class="kpiLabel muted">Детекции</div>
+            <div class="kpiValue" id="kpiCount">—</div>
+          </div>
+          <div class="kpi">
+            <div class="kpiLabel muted">FPS</div>
+            <div class="kpiValue" id="kpiFps">—</div>
+          </div>
+        </div>
+
+        <div class="tableTitle">Список детекций</div>
+        <div class="tableWrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Класс</th>
+                <th>Conf</th>
+                <th>Координаты (x1,y1,x2,y2)</th>
+              </tr>
+            </thead>
+            <tbody id="detTable">
+              <tr><td colspan="3" class="muted">Пока нет данных</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script src="/static/app.js?v=200"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+python-multipart
+jinja2
+ultralytics
+opencv-python
+pillow
+numpy
+
+sqlalchemy
+
+reportlab
+openpyxl
